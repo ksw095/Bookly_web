@@ -1,0 +1,36 @@
+import {useEffect,useState} from 'react';
+import type {FormEvent} from 'react';
+import {ArrowRight,Bookmark,BookOpen,CheckCircle2,LibraryBig,BookMarked,BookCheck,Tag,Heart,Compass,Lightbulb,Search} from 'lucide-react';
+import {api} from '../api';
+import type {KakaoBook,Book} from '../model';
+import BookCover from '../components/BookCover';
+import BookTile from '../components/BookTile';
+import BookDetailModal from '../components/BookDetailModal';
+import {cleanBookText} from '../utils/format';
+// Persist the current recommendation selection while navigating inside the SPA.
+// A full reload creates a new JS runtime and requests new books.
+let currentVisitRecommendations:{documents:KakaoBook[];category:string}|null=null;
+export default function HomePage({books,onOpen,onNavigate,onSaved}:{books:Book[];onOpen:(b:Book)=>void;onNavigate:(p:string,context?:{query?:string;searchTarget?:string;aiIntent?:string})=>void;onSaved:()=>Promise<void>}){
+ const [retryKey,setRetryKey]=useState(0);
+ const [firstBookQuery,setFirstBookQuery]=useState('');
+ const [firstBookTarget,setFirstBookTarget]=useState('title');
+ function searchFirstBook(e:FormEvent){e.preventDefault();if(firstBookQuery.trim())onNavigate('search',{query:firstBookQuery.trim(),searchTarget:firstBookTarget});}
+ const [recommendations,setRecommendations]=useState<KakaoBook[]>(currentVisitRecommendations?.documents||[]),[category,setCategory]=useState(currentVisitRecommendations?.category||''),[selected,setSelected]=useState<KakaoBook|null>(null),[recError,setRecError]=useState(false);
+ useEffect(()=>{
+  if(currentVisitRecommendations)return;
+  let active=true;
+  const previous=(()=>{try{return JSON.parse(sessionStorage.getItem('bookly-last-recommendations')||'[]') as string[]}catch{return []}})();
+  setRecError(false);
+  api.recommendations(previous).then(r=>{if(!active)return;
+   if(!r.documents.length){setCategory(r.category);setRecError(true);return;}
+   currentVisitRecommendations={documents:r.documents,category:r.category};
+   setRecommendations(r.documents);setCategory(r.category);
+   try{sessionStorage.setItem('bookly-last-recommendations',JSON.stringify(r.documents.map(b=>b.isbn||b.title)))}catch{}
+  }).catch(()=>{if(active)setRecError(true)});
+  return()=>{active=false};
+ },[retryKey]);
+ const reading=books.filter(x=>x.status==='READING'),done=books.filter(x=>x.status==='DONE');
+ const firstVisit=books.length===0;
+ const stats=[{label:'위시리스트',value:books.filter(x=>x.status==='WISH').length,icon:<Bookmark size={21} strokeWidth={1.9}/>,tone:'wish'},{label:'독서 중',value:reading.length,icon:<BookOpen size={21} strokeWidth={1.9}/>,tone:'reading'},{label:'완독',value:done.length,icon:<CheckCircle2 size={21} strokeWidth={1.9}/>,tone:'done'}];
+ return <><section className="hero hero-reimagined"><div className="hero-copy"><p className="eyebrow">YOUR READING SPACE</p><h1>책과 함께하는<br/>오늘을 기록하세요.</h1><p>책을 발견하고, 읽어 나가고, 마음에 남는 순간을 기록하는 공간.</p><button className="hero-button" onClick={()=>onNavigate('search')}>새로운 책 찾아보기 <ArrowRight size={16}/></button></div><div className="hero-recs"><div className="hero-recs-head"><span>오늘의 추천 도서</span><small className="hero-category-pill"><Tag size={13} aria-hidden="true"/> 오늘의 카테고리 · {category||"선정 중"}</small></div>{recommendations.length?<div className="hero-recs-books">{recommendations.slice(0,3).map((b,i)=><button type="button" className="hero-rec-book" key={b.isbn+'-'+i} onClick={()=>setSelected(b)} title={cleanBookText(b.title)}><BookCover src={b.thumbnail} title={cleanBookText(b.title)}/><span>{cleanBookText(b.title)}</span></button>)}</div>:<p className="hero-recs-placeholder">{recError?<span>추천 도서를 불러오지 못했어요. <button type="button" className="rec-retry-button" onClick={()=>setRetryKey(v=>v+1)}>다시 시도</button></span>:'추천 도서를 준비하고 있어요.'}</p>}</div></section>{firstVisit?<section className="getting-started getting-started-search"><div className="getting-started-copy"><p className="eyebrow">START YOUR LIBRARY</p><h2>읽고 싶었던 책이 있나요?</h2><p>제목이나 작가를 직접 검색해 첫 번째 책을 서재에 담아보세요.</p></div><form className="home-first-search" onSubmit={searchFirstBook}><label className="sr-only" htmlFor="first-book-query">책 제목 또는 작가</label><Search size={18} aria-hidden="true"/><select aria-label="검색 기준" value={firstBookTarget} onChange={e=>setFirstBookTarget(e.target.value)}><option value="title">제목</option><option value="person">저자</option></select><input id="first-book-query" type="search" value={firstBookQuery} onChange={e=>setFirstBookQuery(e.target.value)} placeholder="책 제목 또는 작가를 입력하세요"/><button type="submit" disabled={!firstBookQuery.trim()}>도서 검색 <ArrowRight size={16}/></button></form></section>:<div className="stats-grid home-stats-compact">{stats.map(s=><div key={s.label} className="stat-card"><div className={`stat-icon stat-icon-${s.tone}`}>{s.icon}</div><div><span>{s.label}</span><strong>{s.value}<small> 권</small></strong></div></div>)}</div>}{firstVisit&&<section className="home-discovery"><div className="section-title"><div><p className="eyebrow">DISCOVER YOUR NEXT STORY</p><h2>지금 어떤 이야기가 끌리나요?</h2></div><button className="link-button" onClick={()=>onNavigate('ai')}>AI 추천 알아보기 <ArrowRight size={16}/></button></div><div className="home-mood-grid">{[{title:'위로가 필요할 때',description:'내 마음을 이해하는 따뜻한 이야기',Icon:Heart,intent:'위로받고 싶다'},{title:'다른 세상에 몰입하고 싶을 때',description:'일상에서 벗어나는 새로운 이야기',Icon:Compass,intent:'현실을 잊게 하는 몰입'},{title:'새로운 것을 배우고 싶을 때',description:'호기심을 채우는 흥미로운 이야기',Icon:Lightbulb,intent:'새로운 지식 습득'}].map(({title,description,Icon,intent})=><button type="button" className="home-mood-card" key={title} onClick={()=>onNavigate('ai',{aiIntent:intent})}><span className="home-mood-icon"><Icon size={22}/></span><strong>{title}</strong><small>{description}</small><span className="home-mood-action">이 독서 목적을 선택하고 추천받기 <ArrowRight size={15}/></span></button>)}</div></section>}{!firstVisit&&<><section className="content-section"><div className="section-title"><div><p className="eyebrow">CURRENTLY READING</p><h2 className="section-heading-with-icon"><BookMarked size={23} strokeWidth={1.8} aria-hidden="true"/> 현재 읽는 책</h2></div><button className="link-button" onClick={()=>onNavigate('library')}><LibraryBig size={16} aria-hidden="true"/> 나의 서재 <ArrowRight size={16}/></button></div>{reading.length?<div className="book-grid">{reading.slice(0,6).map(b=><BookTile key={b.id} book={b} onClick={()=>onOpen(b)}/>)}</div>:<div className="empty compact"><p>독서 중인 책을 서재에 담아보세요.</p><button className="btn-secondary" onClick={()=>onNavigate('search')}>도서 검색하기</button></div>}</section><section className="content-section"><div className="section-title"><div><p className="eyebrow">RECENTLY FINISHED</p><h2 className="section-heading-with-icon"><BookCheck size={23} strokeWidth={1.8} aria-hidden="true"/> 최근 읽은 책</h2></div><button className="link-button" onClick={()=>onNavigate('records')}>독서 기록 <ArrowRight size={16}/></button></div>{done.length?<div className="book-grid">{done.slice(0,3).map(b=><BookTile key={b.id} book={b} onClick={()=>onOpen(b)}/>)}</div>:<div className="empty compact"><p>완독한 책이 쌓이면 이곳에서 확인할 수 있어요.</p></div>}</section></>}{selected&&<BookDetailModal book={selected} books={books} onClose={()=>setSelected(null)} onSaved={onSaved}/>}</>
+}

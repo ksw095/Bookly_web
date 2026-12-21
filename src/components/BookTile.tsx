@@ -1,0 +1,7 @@
+import type {Book} from '../model';
+import {statusLabel} from '../model';
+import BookCover from './BookCover';
+import {CalendarDays,MessageSquareText,ArrowUpRight} from 'lucide-react';
+export default function BookTile({book,onClick}:{book:Book;onClick:()=>void}){
+ return <button className="book-tile" type="button" onClick={onClick}><BookCover src={book.thumbnail} title={book.title}/><div className="book-info"><strong>{book.title}</strong><span>{book.authors.join(', ')||'저자 미상'}</span><span className={'status status-'+book.status.toLowerCase()}>{statusLabel[book.status]}</span>{book.status==='READING'&&<><div className="home-book-facts"><CalendarDays size={13}/> {book.readingStartedAt?`${book.readingStartedAt.slice(0,10)}부터 읽는 중`:'독서 시작일을 기록해 보세요'}</div>{book.progress!==null&&Number.isFinite(Number(book.progress))&&<div className="progress" aria-label={`독서 진행률 ${Math.round(Math.min(100,Math.max(0,Number(book.progress)*100)))}%`}><i style={{width:`${Math.min(100,Math.max(0,Number(book.progress)*100))}%`}}/></div>}</>}{book.status==='DONE'&&<><div className="home-book-facts"><CalendarDays size={13}/> {book.readingFinishedAt?`${book.readingFinishedAt.slice(0,10)} 완독`:'완독일 미기록'}</div><small>★ {Number(book.ratingValue??book.rating)>0?`${Number(book.ratingValue??book.rating).toFixed(1)} / 5`:'미평가'}</small></>}{book.shortReview&&<p className="home-book-review"><MessageSquareText size={13}/><span>{book.shortReview}</span></p>}<span className="home-book-more">기록 보기 <ArrowUpRight size={13}/></span></div></button>;
+}

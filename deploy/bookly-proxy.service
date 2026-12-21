@@ -1,0 +1,17 @@
+[Unit]
+Description=Bookly Web API
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/var/www/bookly
+EnvironmentFile=/var/www/bookly/.env
+ExecStart=/usr/bin/node /var/www/bookly/server/index.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target
